@@ -17,6 +17,7 @@ AIExporter.zip = {
       const lh = new DataView(new ArrayBuffer(30));
       lh.setUint32(0, 0x04034b50, true);
       lh.setUint16(4, 20, true);
+      lh.setUint16(6, 0x0800, true);
       lh.setUint16(8, 0, true);
       lh.setUint32(14, crc, true);
       lh.setUint32(18, dataBytes.length, true);
@@ -29,6 +30,7 @@ AIExporter.zip = {
       cd.setUint32(0, 0x02014b50, true);
       cd.setUint16(4, 20, true);
       cd.setUint16(6, 20, true);
+      cd.setUint16(8, 0x0800, true);
       cd.setUint16(10, 0, true);
       cd.setUint32(16, crc, true);
       cd.setUint32(20, dataBytes.length, true);
