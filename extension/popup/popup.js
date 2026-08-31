@@ -16,6 +16,7 @@ const notSupported = document.getElementById("not-supported");
 const platformBadge = document.getElementById("platform-badge");
 const subtitle = document.getElementById("subtitle");
 const searchInput = document.getElementById("search-query");
+const projectSelect = document.getElementById("project-select");
 const scopeRadios = document.querySelectorAll('input[name="scope"]');
 const chatgptOnlyEls = document.querySelectorAll("[data-chatgpt-only]");
 const copilotRestrictedEls = document.querySelectorAll("[data-copilot-restricted]");
@@ -25,6 +26,7 @@ const feedbackSteps = document.getElementById("feedback-steps");
 const feedbackBtn = document.getElementById("feedback-btn");
 
 let currentPlatform = null;
+let projectsLoaded = false;
 
 function prefillFeedback(errorText) {
   if (!errorText || feedbackNotes.value.trim()) return;
@@ -75,6 +77,35 @@ function sendTabMessage(tabId, message) {
   });
 }
 
+async function loadProjects() {
+  if (projectsLoaded || currentPlatform?.id !== "chatgpt") return;
+
+  const tab = await getActiveTab();
+  projectSelect.disabled = true;
+  projectSelect.innerHTML = '<option value="">Loading Projects...</option>';
+
+  const response = await sendTabMessage(tab.id, {
+    type: "AI_EXPORTER_LIST_PROJECTS",
+  });
+
+  if (!response?.success) {
+    projectSelect.innerHTML = '<option value="">Could not load Projects</option>';
+    projectSelect.disabled = false;
+    throw new Error(response?.error || "Could not load ChatGPT Projects.");
+  }
+
+  projectSelect.innerHTML = '<option value="">Select a ChatGPT Project...</option>';
+  for (const project of response.projects || []) {
+    const option = document.createElement("option");
+    option.value = project.id;
+    option.textContent = project.name;
+    projectSelect.appendChild(option);
+  }
+
+  projectSelect.disabled = false;
+  projectsLoaded = true;
+}
+
 function getSelectedFormats() {
   return [...document.querySelectorAll('input[name="format"]:checked')].map((el) => el.value);
 }
@@ -117,8 +148,20 @@ function updatePlatformUI(platform) {
 }
 
 scopeRadios.forEach((radio) => {
-  radio.addEventListener("change", () => {
-    searchInput.classList.toggle("hidden", getScope() !== "search");
+  radio.addEventListener("change", async () => {
+    const scope = getScope();
+    searchInput.classList.toggle("hidden", scope !== "search");
+    projectSelect.classList.toggle("hidden", scope !== "project");
+
+    if (scope === "project" && currentPlatform?.id === "chatgpt" && !projectsLoaded) {
+      try {
+        await loadProjects();
+      } catch (err) {
+        statusEl.textContent = err?.message || "Could not load ChatGPT Projects.";
+        statusEl.classList.add("status-error");
+        statusEl.classList.remove("hidden");
+      }
+    }
   });
 });
 
@@ -221,6 +264,14 @@ exportBtn.addEventListener("click", async () => {
 
   const scope = getScope();
   const searchQuery = scope === "search" ? searchInput.value.trim() : "";
+  const projectId = scope === "project" ? projectSelect.value : "";
+
+  if (scope === "project" && !projectId) {
+    statusEl.textContent = "Select a ChatGPT Project.";
+    statusEl.classList.add("status-error");
+    statusEl.classList.remove("hidden");
+    return;
+  }
 
   if (scope === "search" && !searchQuery) {
     statusEl.textContent = "Enter a search keyword.";
@@ -240,6 +291,7 @@ exportBtn.addEventListener("click", async () => {
       type: "AI_EXPORTER_START",
       options: {
         scope,
+        projectId,
         searchQuery,
         formats,
         includeFiles: document.getElementById("include-files").checked,

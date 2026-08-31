@@ -22,10 +22,14 @@
       <label class="section-label">Export scope</label>
       <div class="radio-group">
         <label data-copilot-restricted><input type="radio" name="scope" value="all" checked /> All conversations</label>
+        <label data-chatgpt-only><input type="radio" name="scope" value="project" /> One Project</label>
         <label><input type="radio" name="scope" value="current" /> Current conversation only</label>
         <label data-copilot-restricted><input type="radio" name="scope" value="new" /> New since last export</label>
         <label><input type="radio" name="scope" value="search" /> Search by title</label>
       </div>
+      <select id="project-select" class="hidden">
+        <option value="">Select a ChatGPT Project...</option>
+      </select>
       <input type="text" id="search-query" class="hidden" placeholder="Filter by title keyword..." />
       <p id="copilot-scope-hint" class="hint hint-block hidden">Copilot: use <strong>Current conversation only</strong> or the in-page Export panel.</p>
       <p class="hint hint-block">Use the <strong>Export</strong> button on any chat for selective export.</p>

@@ -682,7 +682,55 @@ node tools/prepare-rag-jsonl.mjs your-export.zip --chunk-size 1500
       if (ui.isCancelled()) throw new Error("Cancelled");
 
       let list;
-      if (opts.scope === "current") {
+      if (opts.scope === "project") {
+        if (AIExporter.platform.id !== "chatgpt") {
+          throw new Error("Project export is only available for ChatGPT.");
+        }
+        if (!opts.projectId) {
+          throw new Error("No ChatGPT Project selected.");
+        }
+
+        ui.set("Finding ChatGPT Project...", 7);
+        const projects = await this.api().listProjects();
+        const project = projects.find((p) => p.id === opts.projectId);
+
+        if (!project) {
+          throw new Error("Selected ChatGPT Project was not found. Refresh ChatGPT and try again.");
+        }
+
+        // IMPORTANT: keep only the selected Project so project.json,
+        // instructions and knowledge files are exported only for this Project.
+        this.api().lastProjectDetails = [project];
+        opts.projectName = project.name;
+
+        list = await this.api().listProjectConversations(project, (progress) => {
+          ui.set(
+            this.formatListProgress(progress),
+            this.listProgressPercent(progress),
+            project.name
+          );
+        });
+
+        this.api().lastListStats = {
+          main_list_count: 0,
+          project_list_count: list.length,
+          project_only_count: list.length,
+          project_count: 1,
+          total_unique: list.length,
+          projects: [{
+            id: project.id,
+            name: project.name,
+            instruction_count: project.instructions ? 1 : 0,
+            knowledge_file_count: project.files?.length || 0,
+          }],
+        };
+
+        ui.set(
+          `Found ${list.length} conversation${list.length === 1 ? "" : "s"} in ${project.name}`,
+          15,
+          project.name
+        );
+      } else if (opts.scope === "current") {
         const id = AIExporter.platform.getConversationIdFromUrl?.();
         if (!id) throw new Error("Open a conversation first, or use the Export panel.");
         list = [{ id, title: "Current conversation" }];
@@ -867,9 +915,11 @@ node tools/prepare-rag-jsonl.mjs your-export.zip --chunk-size 1500
       const blob = AIExporter.zip.buildBlob(zipEntries);
       const date = AIExporter.utils.formatDateShort();
       const suffix =
-        opts.conversationIds?.length === 1 && fullConversations[0]
-          ? `-${this.buildFname(fullConversations[0], opts)}`
-          : "";
+        opts.scope === "project" && opts.projectName
+          ? `-${AIExporter.utils.sanitizeFilename(opts.projectName)}`
+          : opts.conversationIds?.length === 1 && fullConversations[0]
+            ? `-${this.buildFname(fullConversations[0], opts)}`
+            : "";
       const prefix = AIExporter.platform.exportPrefix;
       AIExporter.zip.downloadBlob(blob, `${prefix}-export${suffix}-${date}.zip`);
 

@@ -158,6 +158,32 @@ AIExporter.browser.onMessage.addListener((message, _sender, sendResponse) => {
     return true;
   }
 
+  if (message.type === "AI_EXPORTER_LIST_PROJECTS") {
+    (async () => {
+      if (AIExporter.platform?.id !== "chatgpt") {
+        throw new Error("Project export is only available for ChatGPT.");
+      }
+
+      await AIExporter.api.init();
+      const projects = await AIExporter.api.listProjects();
+
+      const result = projects.map((project) => ({
+        id: project.id,
+        name: project.name,
+        knowledge_file_count: project.files?.length || 0,
+        has_instructions: !!project.instructions,
+      }));
+
+      return { success: true, projects: result };
+    })()
+      .then(sendResponse)
+      .catch((err) => sendResponse({
+        success: false,
+        error: err?.message || String(err),
+      }));
+    return true;
+  }
+
   if (message.type === "AI_EXPORTER_OPEN_PANEL") {
     AIExporter.panel.open().then(sendResponse);
     return true;
